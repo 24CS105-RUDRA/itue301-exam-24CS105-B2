@@ -1,0 +1,10 @@
+import { useEffect, useState } from 'react';
+import { useAuth } from '../state/AuthContext';
+const API = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+export default function BookParcelPage() {
+  const { token } = useAuth(); const [hubs, setHubs] = useState([]), [originHubId, setHub] = useState(''), [destinationCity, setCity] = useState(''), [weightKg, setWeight] = useState(''), [serviceType, setService] = useState('standard'), [message, setMessage] = useState('');
+  useEffect(() => { fetch(`${API}/api/v1/hubs`).then(r => r.json()).then(d => setHubs(d.hubs || [])).catch(() => setMessage('Could not load hubs.')); }, []);
+  const estimate = Math.round((50 + 20 * Number(weightKg || 0)) * (serviceType === 'express' ? 1.5 : 1));
+  async function submit(e) { e.preventDefault(); setMessage('Booking…'); try { const r = await fetch(`${API}/api/v1/parcels`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ originHubId, destinationCity, weightKg: Number(weightKg), serviceType }) }); const d = await r.json(); if (!r.ok) throw Error(d.message); setMessage(`Booked! Tracking ID: ${d.parcel.trackingId}`); } catch (err) { setMessage(err.message); } }
+  return <main><h1>Book a parcel</h1><form onSubmit={submit}><label>Origin hub<select required value={originHubId} onChange={e => setHub(e.target.value)}><option value="">Choose an active hub</option>{hubs.filter(h => h.isOperational).map(h => <option key={h._id} value={h._id}>{h.name} — {h.city}</option>)}</select></label><label>Destination city<input required value={destinationCity} onChange={e => setCity(e.target.value)} /></label><label>Weight (kg)<input required type="number" min="0.1" max="30" step="0.1" value={weightKg} onChange={e => setWeight(e.target.value)} /></label><label>Service<select value={serviceType} onChange={e => setService(e.target.value)}><option value="standard">Standard</option><option value="express">Express</option></select></label><p>Estimated charge: ₹{estimate}</p><button>Book parcel</button></form>{message && <p>{message}</p>}</main>;
+}
